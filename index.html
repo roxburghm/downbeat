@@ -55,7 +55,7 @@ h2{margin:0;font:600 28px/1.1 Unbounded,system-ui,sans-serif}#perk p{margin:6px 
 <p>Break through the stack and get as many rows down as you can. Your deepest run is your high score.</p>
 <h3>Controls</h3>
 <dl>
-<div><dt><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="c" cx="22" cy="22" r="7"/><path d="M11 22H3m4-4-4 4 4 4M33 22h8m-4-4 4 4-4 4"/></svg></dt><dd><b>Drag</b> to swing the launcher, then let go to fire. Move slowly for fine aim. After each shot it moves to where the last ball flew out of the top.</dd></div>
+<div><dt><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="c" cx="22" cy="22" r="7"/><path d="M11 22H3m4-4-4 4 4 4M33 22h8m-4-4 4 4-4 4"/></svg></dt><dd><b>Drag</b> anywhere. The handle on the aim line moves exactly as your thumb does. Let go to fire. Pull it further out for finer aim. After each shot it moves to where the last ball flew out of the top.</dd></div>
 <div><dt><svg viewBox="0 0 44 44" aria-hidden="true"><path class="c" d="M2 42V30q0-9 9-9 10 0 10 10v11M42 42V30q0-9-9-9-10 0-10 10v11"/><path d="M17 3l1.500 17 7-2L30 3" stroke-width="2.500"/></svg></dt><dd><b>Corners</b> are round. Where two blocks meet they make a cup: aim into it and the ball bounces off both, speeding up each time. The line shows the bounces.</dd></div>
 <div><dt><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="f" cx="33" cy="22" r="6"/><circle class="f" cx="19" cy="22" r="4.500" opacity=".5"/><circle class="f" cx="8" cy="22" r="3" opacity=".22"/></svg></dt><dd><b>Balls run down</b> when they stop hitting blocks. They dim, hit weakly and die. Every hit brings them back. The longer a ball is in play, the faster it goes.</dd></div>
 <div><dt><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="c" cx="22" cy="31" r="7"/><path d="M22 20V5m-6 6 6-6 6 6"/></svg></dt><dd><b>Point above level</b> and let go to cancel. The launcher turns all the way round.</dd></div>
@@ -337,7 +337,7 @@ function draw(){
   g.lineCap='butt';for(const q of lines){g.globalAlpha=Math.min(1,q.l*1.5);g.fillStyle='#fff';const z=C*q.l;g.fillRect(-200*(1-q.l),q.y-z/2,W+400*(1-q.l),z);g.globalAlpha=1}
   for(const f of floats){g.globalAlpha=Math.min(1,f.l*2);g.font='600 22px Unbounded,system-ui,sans-serif';g.fillStyle='#fff';g.fillText(f.s,Math.max(40,Math.min(W-40,f.x)),f.y)}g.globalAlpha=1;
   /* touch aiming: a dial under the thumb, away from the thing being aimed at */
-  if(grab&&S.phase==='aim'){const x=(grab.x-ox)/k,y=grab.y/k+cam;if(grab.touch){const a=up?raw:aim;g.strokeStyle=css([255,255,255],up?.25:.6);g.lineWidth=2;g.beginPath();g.arc(x,y,46,0,Math.PI);g.stroke();g.fillStyle='#fff';g.globalAlpha=up?.5:1;g.beginPath();g.arc(x+Math.cos(a)*46,y+Math.sin(a)*46,7,0,TAU);g.fill();g.globalAlpha=1}
+  if(grab&&S.phase==='aim'){const x=(grab.x-ox)/k,y=grab.y/k+cam;if(grab.touch){const a=up?raw:aim,d=Math.max(40,Math.hypot(grab.hx,grab.hy))/k,m=Rules.muzzle(S),X=m.x+Math.cos(a)*d,Y=m.y+Math.sin(a)*d;g.globalAlpha=up?.35:.95;g.strokeStyle='#fff';g.lineCap='round';g.lineWidth=2.4;g.beginPath();g.arc(X,Y,13,0,TAU);g.stroke();g.globalAlpha*=.3;g.lineWidth=1.6;g.beginPath();g.moveTo(m.x+Math.cos(a)*22,m.y+Math.sin(a)*22);g.lineTo(X-Math.cos(a)*13,Y-Math.sin(a)*13);g.stroke();g.lineCap='butt';g.globalAlpha=1}
     if(up){g.textAlign='center';g.font='600 17px "Instrument Sans",system-ui,sans-serif';g.lineWidth=6;g.lineJoin='round';g.strokeStyle='#000';const w='Let go to cancel',tx=W/2,ty=S.cam*C+C*1.6;g.strokeText(w,tx,ty);g.fillStyle='#fff';g.fillText(w,tx,ty)}}
   g.textAlign='center';
   /* bloom */
@@ -359,22 +359,26 @@ function draw(){
 let raw=Math.PI/2,up=false;const turn=a=>{const was=up;raw=a;up=Math.sin(a)<0;if(!up){want=cl(Math.atan2(Math.sin(a),Math.cos(a)));if(was)aim=want}return!up};
 const LIM=.035,cl=a=>Math.max(LIM,Math.min(Math.PI-LIM,a));
 function point(e){const m=Rules.muzzle(S),x=(e.clientX-ox)/k-m.x,y=e.clientY/k+cam-m.y;return turn(Math.atan2(y,x))}
+/* touch: a handle on the aim line, a fixed way out from the launcher, moves exactly as the thumb moves. The aim depends only on
+   where the thumb is, never on how fast or by what route it got there. Wherever the thumb lands, the aim starts from where it was */
+const reach=()=>Math.max(190,Math.min(260,vh*.3)),GRACE=.09;
+function pull(x,y){grab.hx=x;grab.hy=y;const d=Math.hypot(x,y);if(d<40)return;let a=Math.atan2(y,x);
+  /* a hair above level still counts as the flattest shot, so a wobble does not cancel */
+  if(a<0&&a>-GRACE)a=LIM;else if(a<0&&a<GRACE-Math.PI)a=Math.PI-LIM;turn(a)}
 let gunx=W/2,held=0,gapKey='',gapList=[];
 function shoot(){keyed=up=false;aim=want;if(Math.abs(cam-goal())<3&&Math.abs(gunx-Rules.muzzle(S).x)<2&&(S.rows=rows,Rules.fire(S,aim,F)))buzz(18)}
 cv.addEventListener('pointerdown',e=>{audio();if(!e.isPrimary)return;if(S.phase==='fly'){fast=true;return}if(S.phase!=='aim')return;try{cv.setPointerCapture(e.pointerId)}catch(_){}
-  const touch=e.pointerType!=='mouse';grab={id:e.pointerId,touch,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,px:e.clientX,py:e.clientY,a:want,t:performance.now(),lt:e.timeStamp,v:0,log:[],moved:false};if(touch)turn(want);else point(e);aiming=!up});
+  const touch=e.pointerType!=='mouse';grab={id:e.pointerId,touch,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,hx:Math.cos(want)*reach(),hy:Math.sin(want)*reach(),a:want,t:performance.now(),log:[],moved:false};grab.ox=grab.hx-e.clientX;grab.oy=grab.hy-e.clientY;if(touch)turn(want);else point(e);aiming=!up});
 cv.addEventListener('pointermove',e=>{if(S?.phase!=='aim')return;if(!grab){if(e.pointerType==='mouse')point(e);return}if(e.pointerId!==grab.id)return;grab.x=e.clientX;grab.y=e.clientY;
   if(!grab.touch){aiming=point(e);return}if(Math.hypot(e.clientX-grab.sx,e.clientY-grab.sy)>6)grab.moved=true;
-  /* a slow thumb steers finely, a quick one sweeps: 1px turns the aim .07 to .5 degrees */
-  const ev=e.getCoalescedEvents?.(),L=ev?.length?ev:[e];for(const c of L){const dx=c.clientX-grab.px,dy=c.clientY-grab.py,ms=Math.max(1,c.timeStamp-grab.lt);if(!dx&&!dy)continue;grab.px=c.clientX;grab.py=c.clientY;grab.lt=c.timeStamp;
-    /* only movement across the barrel turns it, so pushing along it does nothing */
-    const d=dy*Math.cos(raw)-dx*Math.sin(raw);grab.v+=(Math.abs(d)/ms-grab.v)*Math.min(1,ms/40);const q=Math.max(0,Math.min(1,(grab.v-.04)/.5));grab.log.push([c.timeStamp,raw,c.clientX,c.clientY]);if(grab.log.length>40)grab.log.shift();turn(raw+d*(.0012+.0078*q*q*(3-2*q)))}
+  grab.log.push([e.timeStamp,grab.hx,grab.hy]);if(grab.log.length>60)grab.log.shift();pull(e.clientX+grab.ox,e.clientY+grab.oy);
   aiming=!up});
 cv.addEventListener('pointerleave',()=>{if(!grab)up=false});
 /* a stray tap never spends a shot: touch needs a drag or a short hold */
 cv.addEventListener('pointerup',e=>{fast=false;const q=grab;if(!q||e.pointerId!==q.id)return;grab=null;
-  /* lifting a thumb rolls it a few pixels: undo any tiny move from the last moment */
-  if(q.touch&&!up){const m=q.log.find(l=>e.timeStamp-l[0]<70);if(m&&Math.hypot(q.px-m[2],q.py-m[3])<5&&performance.now()-q.t>250)turn(m[1])}
+  /* lifting a thumb rolls it a few pixels. If it was resting just before, keep the aim it was resting on; if it was moving, fire what is shown */
+  if(q.touch&&!up){const t=e.timeStamp,m=q.log.find(l=>t-l[0]<70),o=q.log.filter(l=>t-l[0]>=70&&t-l[0]<220);
+    if(m&&Math.hypot(q.hx-m[1],q.hy-m[2])<6&&o.every(l=>Math.hypot(l[1]-m[1],l[2]-m[2])<1.5)&&performance.now()-q.t>250){grab=q;pull(m[1],m[2]);grab=null}}
   if(up){want=q.a;if(q.touch)up=false}else if(aiming&&S.phase==='aim'&&(!q.touch||q.moved||performance.now()-q.t>220))shoot();aiming=false});
 cv.addEventListener('pointercancel',()=>{fast=aiming=up=false;grab=null});
 for(const n of['touchmove','gesturestart','contextmenu'])cv.addEventListener(n,e=>e.preventDefault(),{passive:false});
