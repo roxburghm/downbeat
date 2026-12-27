@@ -89,7 +89,7 @@ const COLS=10,C=36,W=COLS*C,DT=1/120,TAU=Math.PI*2,GAP=2,RAD=8,TIERS=[330,560],V
 /* short early layers bring in glass and portals sooner; 15 rows each from the 4th on */
 const layerOf=r=>r<8?0:r<18?1:r<30?2:3+Math.floor((r-30)/15),layerRow=L=>L<3?[0,8,18][L]:30+(L-3)*15;
 const FEEL={v0:170,acc:150,balls:12,size:6,punch:1};
-const TUNE={hp:1.6,hpRow:.4,hpSq:.018,orb:.3,fill:.7,fixed:.13,shots:8,refill:4,setup:1,pay:1,plug:2.5,shelf:.3,idle:.6,drop:1.9,glass:.5,portal:.7};
+const TUNE={hp:1.6,hpRow:.4,hpSq:.018,orb:.3,fill:.7,fixed:.13,shots:8,refill:4,setup:1,pay:1,plug:2.5,shelf:.3,idle:1.4,drop:3,glass:.5,portal:.7};
 const PERKS={balls:['More light','+5 balls in every shot'],shots:['Extra time','+3 shots now'],first:['Hard opener','Each ball’s first hit does triple damage'],bank:['Bank shot','A wall bounce adds 1 to the next hit'],slide:['Landslide','Falling blocks do triple damage'],twice:['Double up','Ball pickups count twice'],chain:['Chain reaction','1 in 6 broken blocks burst']};
 const REPEAT=['balls','shots'];
 /* the seven four-square blocks in every rotation, listed from their first square in reading order */
@@ -156,7 +156,7 @@ function boom(S,x,y,v,kind){S.ev.push({t:'burst',x,y,kind});for(const p of S.pie
 const back=(q,h,r,max)=>Math.min(max,(r-h.d)/Math.max(.05,-q));
 const muzzle=S=>({x:S.gx??W/2,y:S.cam*C-14});
 /* a ball that keeps missing runs down: full strength for a while after each hit (longer on its first drop), then it slows, dims and dies */
-const FADE=1.2,glow=b=>Math.max(0,Math.min(1,1-((b.idle||0)-(b.met?TUNE.idle:TUNE.drop))/FADE));
+const FADE=1.6,glow=b=>Math.max(0,Math.min(1,1-((b.idle||0)-(b.met?TUNE.idle:TUNE.drop))/FADE));
 function fire(S,ang,f){if(S.phase!=='aim')return false;portals(S);S.f={...FEEL,...f};S.phase='fly';S.shots--;S.ang=ang;S.total=S.queue=S.f.balls+S.bonus;S.qt=0;S.combo=0;S.time=0;return true}
 function recall(S){if(S.phase==='fly'){S.queue=0;for(const b of S.balls)b.out=1}}
 function move(S,b,dt){const f=S.f,r=f.size;b.age+=dt;
