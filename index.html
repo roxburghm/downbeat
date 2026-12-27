@@ -57,7 +57,7 @@ h2{margin:0;font:600 28px/1.1 Unbounded,system-ui,sans-serif}#perk p{margin:6px 
 <dl>
 <div><dt><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="c" cx="22" cy="22" r="7"/><path d="M11 22H3m4-4-4 4 4 4M33 22h8m-4-4 4 4-4 4"/></svg></dt><dd><b>Drag</b> to swing the launcher, then let go to fire. Move slowly for fine aim. After each shot it moves to where the last ball flew out of the top.</dd></div>
 <div><dt><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="f" cx="33" cy="22" r="6"/><circle class="f" cx="19" cy="22" r="4.500" opacity=".5"/><circle class="f" cx="8" cy="22" r="3" opacity=".22"/></svg></dt><dd><b>Balls run down</b> when they stop hitting blocks. They slow, dim and die. Every hit brings them back.</dd></div>
-<div><dt><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="c" cx="22" cy="31" r="7"/><path d="M22 20V5m-6 6 6-6 6 6"/></svg></dt><dd><b>Aim up</b>, past level, and let go to cancel.</dd></div>
+<div><dt><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="c" cx="22" cy="31" r="7"/><path d="M22 20V5m-6 6 6-6 6 6"/></svg></dt><dd><b>Point above level</b> and let go to cancel. The launcher turns all the way round.</dd></div>
 <div><dt><svg viewBox="0 0 44 44" aria-hidden="true"><path class="c" d="M9 11l11 11L9 33M23 11l11 11-11 11"/></svg></dt><dd><b>Hold</b> while the balls are moving to speed things up. Call back ends the shot.</dd></div>
 </dl>
 <p id="keys">With a mouse, point and click. On a keyboard, use the left and right arrows, then space.</p>
@@ -89,7 +89,7 @@ const COLS=10,C=36,W=COLS*C,DT=1/120,TAU=Math.PI*2,GAP=2,RAD=8,TIERS=[330,560],V
 /* short early layers bring in glass and portals sooner; 15 rows each from the 4th on */
 const layerOf=r=>r<8?0:r<18?1:r<30?2:3+Math.floor((r-30)/15),layerRow=L=>L<3?[0,8,18][L]:30+(L-3)*15;
 const FEEL={v0:170,acc:150,balls:12,size:6,punch:1};
-const TUNE={hp:1.6,hpRow:.4,hpSq:.018,orb:.3,fill:.7,fixed:.13,shots:8,refill:4,setup:1,pay:1,plug:2.5,shelf:.3,idle:1.4,drop:3,glass:.5,portal:.7};
+const TUNE={hp:1.6,hpRow:.4,hpSq:.018,orb:.3,fill:.7,fixed:.13,shots:8,refill:4,setup:1,pay:1,plug:2.5,shelf:.3,idle:1.5,drop:3,glass:.5,portal:.7};
 const PERKS={balls:['More light','+5 balls in every shot'],shots:['Extra time','+3 shots now'],first:['Hard opener','Each ball’s first hit does triple damage'],bank:['Bank shot','A wall bounce adds 1 to the next hit'],slide:['Landslide','Falling blocks do triple damage'],twice:['Double up','Ball pickups count twice'],chain:['Chain reaction','1 in 6 broken blocks burst']};
 const REPEAT=['balls','shots'];
 /* the seven four-square blocks in every rotation, listed from their first square in reading order */
@@ -156,13 +156,13 @@ function boom(S,x,y,v,kind){S.ev.push({t:'burst',x,y,kind});for(const p of S.pie
 const back=(q,h,r,max)=>Math.min(max,(r-h.d)/Math.max(.05,-q));
 const muzzle=S=>({x:S.gx??W/2,y:S.cam*C-14});
 /* a ball that keeps missing runs down: full strength for a while after each hit (longer on its first drop), then it slows, dims and dies */
-const FADE=1.6,glow=b=>Math.max(0,Math.min(1,1-((b.idle||0)-(b.met?TUNE.idle:TUNE.drop))/FADE));
+const FADE=3.5,glow=b=>Math.max(0,Math.min(1,1-((b.idle||0)-(b.met?TUNE.idle:TUNE.drop))/FADE));
 function fire(S,ang,f){if(S.phase!=='aim')return false;portals(S);S.f={...FEEL,...f};S.phase='fly';S.shots--;S.ang=ang;S.total=S.queue=S.f.balls+S.bonus;S.qt=0;S.combo=0;S.time=0;return true}
 function recall(S){if(S.phase==='fly'){S.queue=0;for(const b of S.balls)b.out=1}}
 function move(S,b,dt){const f=S.f,r=f.size;b.age+=dt;
   if(b.out||b.age>13){b.out=1;b.vy=(b.vy||0)-6*dt;b.y+=b.vy*700*dt;b.x+=b.vx*200*dt;return}
   b.idle=(b.idle||0)+dt;const pw=glow(b);if(pw<=0){b.gone=1;S.ev.push({t:'fade',x:b.x,y:b.y});return}
-  b.v=pw<1?Math.max(90,b.v-b.v*1.1*dt):Math.min(VMAX,b.v+f.acc*dt);b.x+=b.vx*b.v*dt;b.y+=b.vy*b.v*dt;
+  b.v=pw<1?Math.max(90,b.v-b.v*.45*dt):Math.min(VMAX,b.v+f.acc*dt);b.x+=b.vx*b.v*dt;b.y+=b.vy*b.v*dt;
   if(b.x<r||b.x>W-r){b.vx=(b.x<r?1:-1)*Math.abs(b.vx);b.x=Math.max(r,Math.min(W-r,b.x<r?2*r-b.x:2*(W-r)-b.x));if(has(S,'bank'))b.charge=Math.min(3,b.charge+1);S.ev.push({t:'wall',x:b.x,y:b.y,v:tier(b.v)})}
   const fl=(S.cam+S.rows)*C-r;if(b.y>fl){b.y=fl;b.vy=-Math.abs(b.vy)}
   if(b.port){if((b.x-b.port[0])**2+(b.y-b.port[1])**2>(PR+4)**2)b.port=null}else{const w=warp(S,b.x,b.y);if(w){const[i,o]=w;b.x+=o[0]-i[0];b.y+=o[1]-i[1];b.port=[o[0],o[1]];S.ev.push({t:'warp',id:b.id,a:i,b:o})}}
@@ -293,8 +293,8 @@ function draw(){
   g.globalAlpha=1;for(const p of S.pieces)if(p.r*C+p.oy<y1)block(p);
   const near=Rules.topRow(S)-S.cam;if(near<2&&S.phase!=='over'){g.strokeStyle=css([255,70,70],.5+.5*Math.sin(T*6));g.lineWidth=3;g.setLineDash([12,8]);g.beginPath();g.moveTo(0,S.cam*C);g.lineTo(W,S.cam*C);g.stroke();g.setLineDash([])}
   const hint=!S.cam&&!S.time&&S.shots===Rules.TUNE.shots&&S.phase==='aim'&&!aiming&&!keyed;
-  if(S.phase==='aim'&&!grab?.cancel&&!hint){const p=Rules.trace(S,aim,F),st=6;g.fillStyle='#fff';p.forEach(([x,y,b],i)=>{if(i%st||i<7)return;g.globalAlpha=(aiming||keyed?1:.7)*(b?.4:Math.max(.45,1-i/260));g.beginPath();g.arc(x,y,b?1.4:2,0,TAU);g.fill()});if(p.length){const[x,y]=p.hit||p[p.length-1];g.globalAlpha=.9;g.strokeStyle='#fff';g.lineWidth=1.4;g.beginPath();g.arc(x,y,F.size,0,TAU);g.stroke();g.globalAlpha=.28;g.fill()}g.globalAlpha=1}
-  const m=Rules.muzzle(S),an=S.phase==='fly'?S.ang:grab?.cancel?grab.raw:aim;g.strokeStyle=css(pale(col,.3),.3);g.lineWidth=1.2;g.beginPath();g.moveTo(4,m.y);g.lineTo(W-4,m.y);g.stroke();g.save();g.translate(gunx,m.y);if(grab?.cancel)g.globalAlpha=.45;g.rotate(an-Math.PI/2);g.lineJoin='round';g.strokeStyle=g.fillStyle='#fff';g.lineWidth=4.5;g.beginPath();g.moveTo(0,15);g.lineTo(-9,-8);g.lineTo(0,-3.5);g.lineTo(9,-8);g.closePath();g.fill();g.stroke();g.restore();
+  if(S.phase==='aim'&&!up&&!hint){const p=Rules.trace(S,aim,F),st=6;g.fillStyle='#fff';p.forEach(([x,y,b],i)=>{if(i%st||i<7)return;g.globalAlpha=(aiming||keyed?1:.7)*(b?.4:Math.max(.45,1-i/260));g.beginPath();g.arc(x,y,b?1.4:2,0,TAU);g.fill()});if(p.length){const[x,y]=p.hit||p[p.length-1];g.globalAlpha=.9;g.strokeStyle='#fff';g.lineWidth=1.4;g.beginPath();g.arc(x,y,F.size,0,TAU);g.stroke();g.globalAlpha=.28;g.fill()}g.globalAlpha=1}
+  const m=Rules.muzzle(S),an=S.phase==='fly'?S.ang:up?raw:aim;g.strokeStyle=css(pale(col,.3),.3);g.lineWidth=1.2;g.beginPath();g.moveTo(4,m.y);g.lineTo(W-4,m.y);g.stroke();g.save();g.translate(gunx,m.y);if(up)g.globalAlpha=.45;g.rotate(an-Math.PI/2);g.lineJoin='round';g.strokeStyle=g.fillStyle='#fff';g.lineWidth=4.5;g.beginPath();g.moveTo(0,15);g.lineTo(-9,-8);g.lineTo(0,-3.5);g.lineTo(9,-8);g.closePath();g.fill();g.stroke();g.restore();
   /* balls: colour climbs from the layer hue to white as they speed up; trail length is speed */
   g.lineCap='round';for(const b of S.balls){const v=Rules.tier(b.v),f=Math.min(1,b.v/760),h=at(b.y),c=h.map(q=>q+(255-q)*f),t=trails.get(b.id)||[];t.push(b.x,b.y);const n=6+Math.round(f*30);while(t.length>n)t.splice(0,2);trails.set(b.id,t);const gl=b.out?1:.12+.88*Rules.glow(b);
     /* one tapered tail, faint at the tip */
@@ -308,8 +308,8 @@ function draw(){
   g.lineCap='butt';for(const q of lines){g.globalAlpha=Math.min(1,q.l*1.5);g.fillStyle='#fff';const z=C*q.l;g.fillRect(-200*(1-q.l),q.y-z/2,W+400*(1-q.l),z);g.globalAlpha=1}
   for(const f of floats){g.globalAlpha=Math.min(1,f.l*2);g.font='600 22px Unbounded,system-ui,sans-serif';g.fillStyle='#fff';g.fillText(f.s,Math.max(40,Math.min(W-40,f.x)),f.y)}g.globalAlpha=1;
   /* touch aiming: a dial under the thumb, away from the thing being aimed at */
-  if(grab&&S.phase==='aim'){const x=(grab.x-ox)/k,y=grab.y/k+cam;if(grab.touch){const a=grab.cancel?grab.raw:aim;g.strokeStyle=css([255,255,255],grab.cancel?.25:.6);g.lineWidth=2;g.beginPath();g.arc(x,y,46,0,Math.PI);g.stroke();g.fillStyle='#fff';g.globalAlpha=grab.cancel?.5:1;g.beginPath();g.arc(x+Math.cos(a)*46,y+Math.sin(a)*46,7,0,TAU);g.fill();g.globalAlpha=1}
-    if(grab.cancel){g.textAlign='center';g.font='600 17px "Instrument Sans",system-ui,sans-serif';g.lineWidth=6;g.lineJoin='round';g.strokeStyle='#000';const w='Let go to cancel',tx=W/2,ty=S.cam*C+C*1.6;g.strokeText(w,tx,ty);g.fillStyle='#fff';g.fillText(w,tx,ty)}}
+  if(grab&&S.phase==='aim'){const x=(grab.x-ox)/k,y=grab.y/k+cam;if(grab.touch){const a=up?raw:aim;g.strokeStyle=css([255,255,255],up?.25:.6);g.lineWidth=2;g.beginPath();g.arc(x,y,46,0,Math.PI);g.stroke();g.fillStyle='#fff';g.globalAlpha=up?.5:1;g.beginPath();g.arc(x+Math.cos(a)*46,y+Math.sin(a)*46,7,0,TAU);g.fill();g.globalAlpha=1}
+    if(up){g.textAlign='center';g.font='600 17px "Instrument Sans",system-ui,sans-serif';g.lineWidth=6;g.lineJoin='round';g.strokeStyle='#000';const w='Let go to cancel',tx=W/2,ty=S.cam*C+C*1.6;g.strokeText(w,tx,ty);g.fillStyle='#fff';g.fillText(w,tx,ty)}}
   g.textAlign='center';
   /* bloom */
   let src=cv;const D=[4,12,36];B.forEach((q,i)=>{const c=q.canvas,w=Math.max(1,cv.width/D[i]|0),h=Math.max(1,cv.height/D[i]|0);if(c.width!==w||c.height!==h){c.width=w;c.height=h}q.globalCompositeOperation='copy';q.drawImage(src,0,0,w,h);src=c});
@@ -326,28 +326,30 @@ function draw(){
   if(flash>0){g.globalAlpha=flash*(calm?.15:.45);g.fillStyle=css(col);g.fillRect(0,0,cv.width,cv.height)}g.globalAlpha=1;g.globalCompositeOperation='source-over'}
 
 /* ---------- controls ---------- */
-const LIM=.2,cl=a=>Math.max(LIM,Math.min(Math.PI-LIM,a));
-function point(e){const m=Rules.muzzle(S),x=(e.clientX-ox)/k-m.x,y=e.clientY/k+cam-m.y;if(y<-4)return false;want=cl(Math.atan2(y,x));return true}
+/* raw is where the launcher points, any way round; up means above level, which cancels. want is the angle a shot would use */
+let raw=Math.PI/2,up=false;const turn=a=>{const was=up;raw=a;up=Math.sin(a)<0;if(!up){want=cl(Math.atan2(Math.sin(a),Math.cos(a)));if(was)aim=want}return!up};
+const LIM=.035,cl=a=>Math.max(LIM,Math.min(Math.PI-LIM,a));
+function point(e){const m=Rules.muzzle(S),x=(e.clientX-ox)/k-m.x,y=e.clientY/k+cam-m.y;return turn(Math.atan2(y,x))}
 let gunx=W/2,held=0,gapKey='',gapList=[];
-const UP=.2;
-function shoot(){keyed=false;aim=want;if(Math.abs(cam-goal())<3&&Math.abs(gunx-Rules.muzzle(S).x)<2&&(S.rows=rows,Rules.fire(S,aim,F)))buzz(18)}
+function shoot(){keyed=up=false;aim=want;if(Math.abs(cam-goal())<3&&Math.abs(gunx-Rules.muzzle(S).x)<2&&(S.rows=rows,Rules.fire(S,aim,F)))buzz(18)}
 cv.addEventListener('pointerdown',e=>{audio();if(!e.isPrimary)return;if(S.phase==='fly'){fast=true;return}if(S.phase!=='aim')return;try{cv.setPointerCapture(e.pointerId)}catch(_){}
-  const touch=e.pointerType!=='mouse';grab={id:e.pointerId,touch,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,px:e.clientX,py:e.clientY,raw:want,a:want,t:performance.now(),lt:e.timeStamp,v:0,log:[],moved:false,cancel:false};aiming=touch?true:point(e);grab.cancel=!aiming});
+  const touch=e.pointerType!=='mouse';grab={id:e.pointerId,touch,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,px:e.clientX,py:e.clientY,a:want,t:performance.now(),lt:e.timeStamp,v:0,log:[],moved:false};if(touch)turn(want);else point(e);aiming=!up});
 cv.addEventListener('pointermove',e=>{if(S?.phase!=='aim')return;if(!grab){if(e.pointerType==='mouse')point(e);return}if(e.pointerId!==grab.id)return;grab.x=e.clientX;grab.y=e.clientY;
-  if(!grab.touch){aiming=point(e);grab.cancel=!aiming;return}if(Math.hypot(e.clientX-grab.sx,e.clientY-grab.sy)>6)grab.moved=true;
+  if(!grab.touch){aiming=point(e);return}if(Math.hypot(e.clientX-grab.sx,e.clientY-grab.sy)>6)grab.moved=true;
   /* a slow thumb steers finely, a quick one sweeps: 1px turns the aim .07 to .5 degrees */
   const ev=e.getCoalescedEvents?.(),L=ev?.length?ev:[e];for(const c of L){const dx=c.clientX-grab.px,dy=c.clientY-grab.py,ms=Math.max(1,c.timeStamp-grab.lt);if(!dx&&!dy)continue;grab.px=c.clientX;grab.py=c.clientY;grab.lt=c.timeStamp;
     /* only movement across the barrel turns it, so pushing along it does nothing */
-    const d=dy*Math.cos(grab.raw)-dx*Math.sin(grab.raw);grab.v+=(Math.abs(d)/ms-grab.v)*Math.min(1,ms/40);const q=Math.max(0,Math.min(1,(grab.v-.04)/.5));grab.log.push([c.timeStamp,grab.raw,c.clientX,c.clientY]);if(grab.log.length>40)grab.log.shift();grab.raw=Math.max(-UP-.25,Math.min(Math.PI+UP+.25,grab.raw+d*(.0012+.0078*q*q*(3-2*q))))}
-  grab.cancel=grab.raw<-UP||grab.raw>Math.PI+UP;if(!grab.cancel)want=cl(grab.raw);aiming=!grab.cancel});
+    const d=dy*Math.cos(raw)-dx*Math.sin(raw);grab.v+=(Math.abs(d)/ms-grab.v)*Math.min(1,ms/40);const q=Math.max(0,Math.min(1,(grab.v-.04)/.5));grab.log.push([c.timeStamp,raw,c.clientX,c.clientY]);if(grab.log.length>40)grab.log.shift();turn(raw+d*(.0012+.0078*q*q*(3-2*q)))}
+  aiming=!up});
+cv.addEventListener('pointerleave',()=>{if(!grab)up=false});
 /* a stray tap never spends a shot: touch needs a drag or a short hold */
 cv.addEventListener('pointerup',e=>{fast=false;const q=grab;if(!q||e.pointerId!==q.id)return;grab=null;
   /* lifting a thumb rolls it a few pixels: undo any tiny move from the last moment */
-  if(q.touch&&!q.cancel){const m=q.log.find(l=>e.timeStamp-l[0]<70);if(m&&Math.hypot(q.px-m[2],q.py-m[3])<5&&performance.now()-q.t>250)want=cl(m[1])}
-  if(q.cancel)want=q.a;else if(aiming&&S.phase==='aim'&&(!q.touch||q.moved||performance.now()-q.t>220))shoot();aiming=false});
-cv.addEventListener('pointercancel',()=>{fast=aiming=false;grab=null});
+  if(q.touch&&!up){const m=q.log.find(l=>e.timeStamp-l[0]<70);if(m&&Math.hypot(q.px-m[2],q.py-m[3])<5&&performance.now()-q.t>250)turn(m[1])}
+  if(up){want=q.a;if(q.touch)up=false}else if(aiming&&S.phase==='aim'&&(!q.touch||q.moved||performance.now()-q.t>220))shoot();aiming=false});
+cv.addEventListener('pointercancel',()=>{fast=aiming=up=false;grab=null});
 for(const n of['touchmove','gesturestart','contextmenu'])cv.addEventListener(n,e=>e.preventDefault(),{passive:false});
-cv.addEventListener('keydown',e=>{if(S.phase!=='aim')return;const d={ArrowLeft:1,ArrowRight:-1}[e.key];if(d){keyed=true;held=e.repeat?held+1:0;want=cl(want+d*(e.shiftKey?.001:Math.min(.03,.004+held*.0012)));e.preventDefault()}else if(e.key===' '||e.key==='Enter'){audio();shoot();e.preventDefault()}});
+cv.addEventListener('keydown',e=>{if(S.phase!=='aim')return;const d={ArrowLeft:1,ArrowRight:-1}[e.key];if(d){keyed=true;up=false;held=e.repeat?held+1:0;want=cl(want+d*(e.shiftKey?.001:Math.min(.03,.004+held*.0012)));e.preventDefault()}else if(e.key===' '||e.key==='Enter'){audio();shoot();e.preventDefault()}});
 const sure=$('sure');function restart(){best=Math.max(best,S.cam);sure.close();$('perk').hidden=$('over').hidden=true;cv.focus({preventScroll:true});fast=aiming=false;grab=null;puffs=[];hot=0;begin()}
 $('redo').addEventListener('click',()=>{fast=aiming=false;grab=null;if(S.phase==='over'||!S.cam&&S.phase==='aim')return restart();$('sm').textContent=`You’re ${S.cam} ${S.cam===1?'row':'rows'} down. This ends the run, but your high score is kept.`;sure.showModal();$('no').focus({preventScroll:true})});
 $('yes').addEventListener('click',restart);$('no').addEventListener('click',()=>sure.close());sure.addEventListener('click',e=>{if(e.target===sure)sure.close()});
