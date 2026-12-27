@@ -57,7 +57,7 @@ h2{margin:0;font:600 28px/1.1 Unbounded,system-ui,sans-serif}#perk p{margin:6px 
 <dl>
 <div><dt><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="c" cx="22" cy="22" r="7"/><path d="M11 22H3m4-4-4 4 4 4M33 22h8m-4-4 4 4-4 4"/></svg></dt><dd><b>Drag</b> to swing the launcher, then let go to fire. Move slowly for fine aim. After each shot it moves to where the last ball flew out of the top.</dd></div>
 <div><dt><svg viewBox="0 0 44 44" aria-hidden="true"><path class="c" d="M4 40V14q0-8 7-8 5 0 5 8v26M40 40V14q0-8-7-8-5 0-5 8v26"/><path d="m22 4-3 9 6 7-6 7 6 7-3 6" stroke-width="2.500"/></svg></dt><dd><b>Seams</b> are narrow slots between blocks. Get a ball into one and it rattles, speeds up and tears through both sides.</dd></div>
-<div><dt><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="f" cx="33" cy="22" r="6"/><circle class="f" cx="19" cy="22" r="4.500" opacity=".5"/><circle class="f" cx="8" cy="22" r="3" opacity=".22"/></svg></dt><dd><b>Balls run down</b> when they stop hitting blocks. They slow, dim and die. Every hit brings them back.</dd></div>
+<div><dt><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="f" cx="33" cy="22" r="6"/><circle class="f" cx="19" cy="22" r="4.500" opacity=".5"/><circle class="f" cx="8" cy="22" r="3" opacity=".22"/></svg></dt><dd><b>Balls run down</b> when they stop hitting blocks. They dim, hit weakly and die. Every hit brings them back. The longer a ball is in play, the faster it goes.</dd></div>
 <div><dt><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="c" cx="22" cy="31" r="7"/><path d="M22 20V5m-6 6 6-6 6 6"/></svg></dt><dd><b>Point above level</b> and let go to cancel. The launcher turns all the way round.</dd></div>
 <div><dt><svg viewBox="0 0 44 44" aria-hidden="true"><path class="c" d="M9 11l11 11L9 33M23 11l11 11-11 11"/></svg></dt><dd><b>Hold</b> while the balls are moving to speed things up. Call back ends the shot.</dd></div>
 </dl>
@@ -91,7 +91,7 @@ const COLS=10,C=36,W=COLS*C,DT=1/120,TAU=Math.PI*2,GAP=2,RAD=13,TIERS=[330,560],
 /* short early layers bring in glass and portals sooner; 15 rows each from the 4th on */
 const layerOf=r=>r<8?0:r<18?1:r<30?2:3+Math.floor((r-30)/15),layerRow=L=>L<3?[0,8,18][L]:30+(L-3)*15;
 const FEEL={v0:170,acc:150,balls:12,size:6,punch:1};
-const TUNE={hp:1.6,hpRow:.4,hpSq:.018,orb:.3,fill:.7,fixed:.13,shots:8,refill:4,setup:1,pay:1,plug:2.5,shelf:.3,seam:.9,deep:5,mouth:1,zip:1.1,idle:1.5,drop:3,glass:.5,portal:.7,heavy:.75,smash:3};
+const TUNE={hp:1.6,hpRow:.4,hpSq:.018,orb:.3,fill:.7,fixed:.13,shots:8,refill:4,setup:1,pay:1,plug:2.5,shelf:.3,seam:.9,deep:5,mouth:1,zip:1.1,idle:1,drop:2.5,ramp:.6,glass:.5,portal:.7,heavy:.75,smash:3};
 const PERKS={balls:['More light','+5 balls in every shot'],shots:['Extra time','+3 shots now'],first:['Hard opener','Each ball’s first hit does triple damage'],bank:['Bank shot','A wall bounce adds 1 to the next hit'],slide:['Landslide','Falling blocks do triple damage'],twice:['Double up','Ball pickups count twice'],chain:['Chain reaction','1 in 6 broken blocks burst']};
 const REPEAT=['balls','shots'];
 /* the seven four-square blocks in every rotation, listed from their first square in reading order */
@@ -163,23 +163,25 @@ function hurt(S,p,n,x,y,v=0){if(p.hp<=0)return;p.hp-=n;S.combo++;S.ev.push({t:'h
 function boom(S,x,y,v,kind){S.ev.push({t:'burst',x,y,kind});for(const p of S.pieces.slice())if(p.cells.some(([a,b])=>Math.hypot((p.c+a+.5)*C-x,(p.r+b+.5)*C+p.oy-y)<C*2))hurt(S,p,Math.ceil(3+p.r*.3),x,y,v)}
 const back=(q,h,r,max)=>Math.min(max,(r-h.d)/Math.max(.05,-q));
 const muzzle=S=>({x:S.gx??W/2,y:S.cam*C-14});
-/* a ball that keeps missing runs down: full strength for a while after each hit (longer on its first drop), then it slows, dims and dies */
-const FADE=3.5,glow=b=>Math.max(0,Math.min(1,1-((b.idle||0)-(b.met?TUNE.idle:TUNE.drop))/FADE));
+/* a ball that keeps missing runs down: full strength for a while after each hit (longer on its first drop), then it dims, hits weakly and dies. It never slows, so nobody waits for it */
+const topSpeed=b=>Math.min(1500,VMAX+Math.max(0,b.age-2)*110);
+const FADE=2.5,glow=b=>Math.max(0,Math.min(1,1-((b.idle||0)-(b.met?TUNE.idle:TUNE.drop))/FADE));
 function fire(S,ang,f){if(S.phase!=='aim')return false;portals(S);S.f={...FEEL,...f};S.phase='fly';S.shots--;S.ang=ang;S.total=S.queue=S.f.balls+S.bonus;S.qt=0;S.combo=0;S.time=0;return true}
 function recall(S){if(S.phase==='fly'){S.queue=0;for(const b of S.balls)b.out=1}}
 function move(S,b,dt){const f=S.f,r=f.size;b.age+=dt;
   if(b.out||b.age>13){b.out=1;b.vy=(b.vy||0)-6*dt;b.y+=b.vy*700*dt;b.x+=b.vx*200*dt;return}
   b.idle=(b.idle||0)+dt;const pw=glow(b);if(pw<=0){b.gone=1;S.ev.push({t:'fade',x:b.x,y:b.y});return}
-  b.v=pw<1?Math.max(90,b.v-b.v*.45*dt):b.v>VMAX?Math.max(VMAX,b.v-500*dt):Math.min(VMAX,b.v+f.acc*dt);b.x+=b.vx*b.v*dt;b.y+=b.vy*b.v*dt;
+  /* the longer it has been in play, the harder it accelerates and the higher its top speed */
+  const top=topSpeed(b);b.v=b.v>top?Math.max(top,b.v-500*dt):Math.min(top,b.v+f.acc*(1+b.age*TUNE.ramp)*dt);b.x+=b.vx*b.v*dt;b.y+=b.vy*b.v*dt;
   if(b.x<r||b.x>W-r){b.vx=(b.x<r?1:-1)*Math.abs(b.vx);b.x=Math.max(r,Math.min(W-r,b.x<r?2*r-b.x:2*(W-r)-b.x));if(has(S,'bank'))b.charge=Math.min(3,b.charge+1);S.ev.push({t:'wall',x:b.x,y:b.y,v:tier(b.v)})}
   const fl=(S.cam+S.rows)*C-r;if(b.y>fl){b.y=fl;b.vy=-Math.abs(b.vy)}
   if(b.port){if((b.x-b.port[0])**2+(b.y-b.port[1])**2>(PR+4)**2)b.port=null}else{const w=warp(S,b.x,b.y);if(w){const[i,o]=w;b.x+=o[0]-i[0];b.y+=o[1]-i[1];b.port=[o[0],o[1]];S.ev.push({t:'warp',id:b.id,a:i,b:o})}}
   for(let i=0;i<3;i++){const h=contact(S,b.x,b.y,r);if(!h)break;const q=b.vx*h.nx+b.vy*h.ny;if(q<0&&!i){const u=back(q,h,r,b.v*dt);b.x-=b.vx*u;b.y-=b.vy*u;const e=contact(S,b.x,b.y,r);if(e&&e.d<r-.01){b.x+=e.nx*(r-e.d);b.y+=e.ny*(r-e.d)}b.x=Math.max(r,Math.min(W-r,b.x))}else{b.x=Math.max(r,Math.min(W-r,b.x+h.nx*(r-h.d)));b.y+=h.ny*(r-h.d)}if(q>=0)continue;
-    b.rat=b.met&&b.idle<.1?(b.rat||0)+1:0;b.idle=0;b.met=1;b.vx-=2*q*h.nx;b.vy-=2*q*h.ny;if(Math.abs(b.vy)<.07)b.vy=-.12;const l=Math.hypot(b.vx,b.vy);b.vx/=l;b.vy/=l;b.v=b.rat>1?Math.min(VZIP,b.v*TUNE.zip):Math.min(Math.max(VMAX,b.v*.97),b.v*1.03);if(b.rat>1)S.ev.push({t:'rattle',x:b.x,y:b.y,n:b.rat});
-    const t=tier(b.v);let n=1+t+b.charge;b.charge=0;if(!b.used&&has(S,'first'))n*=3;b.used=1;hurt(S,h.p,Math.max(1,Math.round(n*weight(f))),b.x-h.nx*r,b.y-h.ny*r,t)}}
+    const weak=glow(b)<1;b.rat=b.met&&b.idle<.1?(b.rat||0)+1:0;b.idle=0;b.met=1;b.vx-=2*q*h.nx;b.vy-=2*q*h.ny;if(Math.abs(b.vy)<.07)b.vy=-.12;const l=Math.hypot(b.vx,b.vy);b.vx/=l;b.vy/=l;{const top=topSpeed(b);b.v=b.rat>1?Math.min(Math.max(VZIP,top),b.v*TUNE.zip):Math.min(Math.max(top,b.v*.97),b.v*1.03)}if(b.rat>1)S.ev.push({t:'rattle',x:b.x,y:b.y,n:b.rat});
+    const t=weak?0:tier(b.v);let n=1+t+b.charge;b.charge=0;if(!b.used&&has(S,'first'))n*=3;b.used=1;hurt(S,h.p,Math.max(1,Math.round(n*weight(f))),b.x-h.nx*r,b.y-h.ny*r,t)}}
 function step(S){if(S.phase!=='fly')return;const dt=DT;S.time+=dt;
   if(S.queue>0&&(S.qt-=dt)<=0){S.qt=Math.max(.03,Math.min(.085,(S.f.size*2+5)/Math.max(170,S.f.v0),1.6/S.total));S.queue--;const m=muzzle(S);S.balls.push({id:S.id++,x:m.x,y:m.y,vx:Math.cos(S.ang),vy:Math.sin(S.ang),v:S.f.v0,age:0,charge:0,used:0});S.ev.push({t:'fire'})}
-  for(const b of S.balls.slice()){move(S,b,dt);if(!b.out&&!b.gone)for(let i=S.orbs.length;i--;){const o=S.orbs[i];if((o.x-b.x)**2+(o.y-b.y)**2<(11+S.f.size)**2)orb(S,i)}}
+  for(const b of S.balls.slice()){if(b.v>900&&!b.out){move(S,b,dt/2);if(!b.gone)move(S,b,dt/2)}else move(S,b,dt);if(!b.out&&!b.gone)for(let i=S.orbs.length;i--;){const o=S.orbs[i];if((o.x-b.x)**2+(o.y-b.y)**2<(11+S.f.size)**2)orb(S,i)}}
   const lim=S.cam*C-34;S.balls=S.balls.filter(b=>{if(b.gone)return false;if(b.y>lim||b.vy>0)return true;if(!b.out)S.nx=Math.max(16,Math.min(W-16,b.x));return false});
   if(S.dirty){S.dirty=false;settle(S)}let falling=false;
   for(const p of S.pieces.slice())if(p.oy<0&&p.hp>0){falling=true;p.vy+=1500*dt;p.oy+=p.vy*dt;if(p.oy>=0){const n=p.fall,v=p.vy;p.oy=0;p.vy=0;p.fall=0;if(land(S,p,n))p.vy=v*.6}}
