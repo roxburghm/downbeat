@@ -85,7 +85,7 @@ input[type=range]::-moz-range-track{height:6px;border-radius:9px;background:#444
 <dl>
 <div><dt><svg viewBox="0 0 44 44" aria-hidden="true"><rect x="7" y="7" width="30" height="30" rx="6" stroke-dasharray="4 5"/><path d="M16 19l6 7 6-7"/></svg></dt><dd><b>Dashed gaps</b> are all that’s missing from a row. Break the shelf under the loose block above, and it can drop in.</dd></div>
 <div><dt><svg viewBox="0 0 44 44" aria-hidden="true"><path class="c" d="M4 22h36" stroke-width="10"/><path d="M22 3v7m-4-3 4 4 4-4"/></svg></dt><dd><b>Full rows:</b> when a falling block completes a row, the row blows out and you get a shot. Finish another in the same shot or the next one to build a streak, worth up to 5 shots a row.</dd></div>
-<div><dt><svg viewBox="0 0 44 44" aria-hidden="true"><path class="c" stroke-dasharray="1 6" d="M3 22h38"/><path d="M22 29v11m-5-5 5 5 5-5"/></svg></dt><dd><b>New layer:</b> every 15 rows you get 4 shots and pick a power.</dd></div>
+<div><dt><svg viewBox="0 0 44 44" aria-hidden="true"><path class="c" stroke-dasharray="1 6" d="M3 22h38"/><path d="M22 29v11m-5-5 5 5 5-5"/></svg></dt><dd><b>New layer:</b> you pick a power and get 4 shots, or 2 for each of the first two.</dd></div>
 </dl>
 <h3>How a run ends</h3>
 <p>The stack climbs after every shot. The run is over if it passes the top or you run out of shots. A red dashed line means it’s close.</p>
@@ -95,7 +95,9 @@ input[type=range]::-moz-range-track{height:6px;border-radius:9px;background:#444
 <script id="rules">
 /* ---------- RULES: no DOM in here, so it can also run headless ---------- */
 const Rules=(()=>{
-const COLS=10,C=36,W=COLS*C,DT=1/120,TAU=Math.PI*2,LR=15,GAP=2,RAD=8,TIERS=[330,560],VMAX=950;
+const COLS=10,C=36,W=COLS*C,DT=1/120,TAU=Math.PI*2,GAP=2,RAD=8,TIERS=[330,560],VMAX=950;
+/* short early layers bring in glass and portals sooner; 15 rows each from the 4th on */
+const layerOf=r=>r<8?0:r<18?1:r<30?2:3+Math.floor((r-30)/15),layerRow=L=>L<3?[0,8,18][L]:30+(L-3)*15;
 const FEEL={v0:170,acc:150,balls:12,size:6,punch:1};
 const TUNE={hp:1.6,hpRow:.4,hpSq:.018,orb:.3,fill:.7,fixed:.13,shots:8,refill:4,setup:1,pay:1,plug:2.5,shelf:.3,glass:.5,portal:.7};
 const PERKS={balls:['More light','+5 balls in every shot'],shots:['Extra time','+3 shots now'],first:['Hard opener','Each ball’s first hit does triple damage'],bank:['Bank shot','A wall bounce adds 1 to the next hit'],slide:['Landslide','Falling blocks do triple damage'],twice:['Double up','Ball pickups count twice'],chain:['Chain reaction','1 in 6 broken blocks burst']};
@@ -107,10 +109,15 @@ function rnd(S){let t=S.rng=(S.rng+0x6D2B79F5)|0;t=Math.imul(t^t>>>15,1|t);t=t+M
 const has=(S,k)=>S.perks.includes(k),key=(c,r)=>r*16+c;
 function newRun(seed){const S={rng:seed|0,cols:COLS,cam:0,gen:3,layer:0,pieces:[],orbs:[],balls:[],id:1,shots:TUNE.shots,bonus:0,perks:[],offers:null,phase:'aim',queue:0,qt:0,ang:Math.PI/2,ev:[],combo:0,time:0,dirty:false,why:'',rows:18,f:{...FEEL}};gen(S);return S}
 const occ=S=>{const m=new Map();for(const p of S.pieces)for(const[a,b]of p.cells)m.set(key(p.c+a,p.r+b),p);return m};
-function gen(S){if(S.gen>=S.cam+30)return;const from=S.gen,target=Math.max(from+8,S.cam+32),m=occ(S),RES={};
+function gen(S){if(S.gen>=S.cam+30)return;const from=S.gen,target=Math.max(from+8,S.cam+32),m=occ(S),RES={};let first=null;
   const make=(c,r,cells,kind,k=1)=>{let hp=(TUNE.hp+r*TUNE.hpRow+r*r*TUNE.hpSq)*(.6+rnd(S)*.8)*(.4+cells.length*.15)*k;if(kind==='burst'||kind==='split')hp*=.55;if(kind==='glass')hp*=.7;hp=Math.max(1,Math.round(hp));
     const p={id:S.id++,c,r,cells:cells.map(q=>[...q]),kind,hp,max:hp,oy:0,vy:0,fall:0};S.pieces.push(p);for(const[a,b]of p.cells)m.set(key(c+a,r+b),p)};
   const line=n=>Array.from({length:n},(_,i)=>[i,0]);
+  const hold=(c,r)=>{if(c>=0&&c<COLS&&!m.has(key(c,r)))m.set(key(c,r),RES)};
+  /* the first glass: a loose block on a weak pinned bar, straight above it */
+  if(from<=8&&target>18){const c=2+(rnd(S)*(COLS-5)|0),two=[[0,0],[1,0],[0,1],[1,1]];make(c,11,two,'rock',1.6);make(c,13,line(2),'fixed',.45);for(const y of[14,15])for(const x of[c,c+1])hold(x,y);make(c-1,16,line(4),'glass',1.6);make(c-1,17,line(4),'fixed');for(const y of[11,12,13])for(const x of[c-1,c+2])hold(x,y)}
+  /* the first portals: one open near the top, its twin deeper on the other side */
+  if(from<=18&&target>30){const f=rnd(S)<.5,a=f?2:COLS-3,b=f?COLS-3:2;for(const y of[21,22,23])for(const x of[a-1,a,a+1])hold(x,y);make(a-1,24,line(3),'fixed');for(const y of[27,28])for(const x of[b-1,b,b+1])hold(x,y);make(b-1,26,line(3),'fixed');make(b-1,29,line(3),'fixed');first=[a,23,b,27]}
   /* a row setup: a loose plug stands on a shelf over a gap. Break the shelf, the plug drops, the row is full */
   for(let b=from;b+6<=target;b+=6){if(rnd(S)>TUNE.setup)continue;const g=rnd(S)<.3?2:1,deep=rnd(S)<.3?2:1,r=b+5-(b+6<target?rnd(S)*2|0:0),h=deep+1,c=1+(rnd(S)*(COLS-1-g)|0),shelf=r-deep;
     const n=g===2?4:3,x=Math.max(0,Math.min(COLS-n,c-1)),cells=[];for(let y=shelf-h;y<=r+1;y++)for(let q=0;q<COLS;q++)if(y>shelf||(q>=x&&q<x+n))cells.push(key(q,y));
@@ -120,8 +127,8 @@ function gen(S){if(S.gen>=S.cam+30)return;const from=S.gen,target=Math.max(from+
     for(let y=shelf+1;y<=r;y++)for(let q=c;q<c+g;q++)m.set(key(q,y),RES);
     make(x,r+1,line(n),'fixed');
     for(let y=shelf+1;y<=r;y++)for(let q=0;q<COLS;q++){if(m.has(key(q,y)))continue;const fit=w=>w.every(([a,b])=>q+a>=0&&q+a<COLS&&y+b<=r+1&&!m.has(key(q+a,y+b)));let w=null;for(let i=0;i<6&&!w;i++){const t=T4[rnd(S)*T4.length|0];if(fit(t))w=t}for(let i=3;i>0&&!w;i--)if(fit(line(i)))w=line(i);make(q,y,w,rnd(S)<.12?'fixed':'rock')}}
-  const lay=r=>Math.floor(r/LR),made=[];S.portals=S.portals||[];
-  for(let b=from;b+5<=target;b+=3){if(rnd(S)>TUNE.portal)continue;for(let i=0;i<24;i++){const r1=b+(rnd(S)*2|0),r2=r1+4+(rnd(S)*5|0),c1=rnd(S)*COLS|0,c2=rnd(S)*COLS|0;if(r2>=target||lay(r1)<2||Math.abs(c1-c2)<3||m.has(key(c1,r1))||m.has(key(c2,r2)))continue;
+  const lay=layerOf,made=[];S.portals=S.portals||[];if(first)made.push(first);
+  for(let b=from;b+5<=target;b+=3){if(rnd(S)>TUNE.portal)continue;for(let i=0;i<24;i++){const r1=b+(rnd(S)*2|0),r2=r1+4+(rnd(S)*5|0),c1=rnd(S)*COLS|0,c2=rnd(S)*COLS|0;if(r2>=target||r1<27||Math.abs(c1-c2)<3||m.has(key(c1,r1))||m.has(key(c2,r2)))continue;
     m.set(key(c1,r1),RES);m.set(key(c2,r2),RES);if(!m.has(key(c1,r1-1)))m.set(key(c1,r1-1),RES);const e=c2+(c2<COLS/2?1:-1);if(!m.has(key(e,r2)))m.set(key(e,r2),RES);made.push([c1,r1,c2,r2]);break}}
   for(let r=from;r<target;r++)for(let c=0;c<COLS;c++){if(m.has(key(c,r))||rnd(S)>TUNE.fill)continue;
     const fits=q=>q.every(([a,b])=>c+a>=0&&c+a<COLS&&!m.has(key(c+a,r+b)));let cells=null;
@@ -188,11 +195,11 @@ function land(S,p,rows){const m=occ(S),under=new Set(),n=Math.ceil(rows*(1+p.r*.
 const topRow=S=>S.pieces.reduce((t,p)=>Math.min(t,p.r+Math.min(...p.cells.map(q=>q[1]))),1e9);
 function endTurn(S){if(!S.lined)S.streak=0;S.lined=0;S.cam=Math.max(S.cam+1,topRow(S)-3);S.time=0;gen(S);S.portals=(S.portals||[]).filter(q=>Math.min(q.a[1],q.b[1])>S.cam*C);portals(S);S.orbs=S.orbs.filter(o=>o.y>S.cam*C);S.ev.push({t:'turn'});
   if(topRow(S)<S.cam){S.phase='over';S.why='The stack reached the top.';return}
-  const L=Math.floor(S.cam/LR);if(L>S.layer){S.shots+=TUNE.refill*(L-S.layer);S.layer=L;const pool=Object.keys(PERKS).filter(k=>REPEAT.includes(k)||!has(S,k));S.offers=[];while(S.offers.length<3&&pool.length)S.offers.push(pool.splice(rnd(S)*pool.length|0,1)[0]);S.phase='perk';S.ev.push({t:'layer'});return}
+  const L=layerOf(S.cam);if(L>S.layer){for(let i=S.layer+1;i<=L;i++)S.shots+=i<3?TUNE.refill/2:TUNE.refill;S.layer=L;const pool=Object.keys(PERKS).filter(k=>REPEAT.includes(k)||!has(S,k));S.offers=[];while(S.offers.length<3&&pool.length)S.offers.push(pool.splice(rnd(S)*pool.length|0,1)[0]);S.phase='perk';S.ev.push({t:'layer'});return}
   if(S.shots<=0){S.phase='over';S.why='Out of shots.';return}S.phase='aim'}
 function pick(S,k){if(S.phase!=='perk'||!S.offers.includes(k))return;S.perks.push(k);if(k==='balls')S.bonus+=5;if(k==='shots')S.shots+=3;S.offers=null;S.phase='aim'}
 function trace(S,ang,f){const m=muzzle(S),r=f.size,o=[],s=4;let x=m.x,y=m.y,vx=Math.cos(ang),vy=Math.sin(ang),n=0,port=null;for(let i=0;i<320;i++){x+=vx*s;y+=vy*s;if(x<r||x>W-r){vx=-vx;x=x<r?2*r-x:2*(W-r)-x}if(y>(S.cam+S.rows)*C-r||y<m.y-1)break;if(port){if((x-port[0])**2+(y-port[1])**2>(PR+4)**2)port=null}else{const w=warp(S,x,y);if(w){x+=w[1][0]-w[0][0];y+=w[1][1]-w[0][1];port=w[1];o.warp=w}}const h=contact(S,x,y,r);if(h){if(o.hit)break;x-=vx*s;y-=vy*s;let lo=0,hi=s,g=h;for(let j=0;j<9;j++){const t=(lo+hi)/2,e=contact(S,x+vx*t,y+vy*t,r);if(e){hi=t;g=e}else lo=t}h.nx=g.nx;h.ny=g.ny;x+=vx*lo;y+=vy*lo;o.hit=[x,y];const q=vx*h.nx+vy*h.ny;vx-=2*q*h.nx;vy-=2*q*h.ny;i=Math.max(i,285)}o.push([x,y,o.hit?1:0])}return o}
-return{COLS,C,W,DT,TAU,LR,GAP,RAD,FEEL,TUNE,PERKS,T4,newRun,step,fire,recall,pick,trace,tier,mid,muzzle,topRow,occ,gaps,portals}
+return{COLS,C,W,DT,TAU,layerOf,layerRow,GAP,RAD,FEEL,TUNE,PERKS,T4,newRun,step,fire,recall,pick,trace,tier,mid,muzzle,topRow,occ,gaps,portals}
 })();
 if(typeof module!=='undefined')module.exports=Rules;
 </script>
@@ -200,7 +207,7 @@ if(typeof module!=='undefined')module.exports=Rules;
 <script>
 {
 for(const q of[CanvasRenderingContext2D,window.Path2D])if(q&&!q.prototype.roundRect)q.prototype.roundRect=function(x,y,w,h){this.rect(x,y,w,h)};
-const {W,C,COLS,LR,GAP,RAD,DT,TAU,FEEL,PERKS}=Rules,LH=LR*C,$=i=>document.getElementById(i),cv=$('cv'),g=cv.getContext('2d'),calm=matchMedia('(prefers-reduced-motion: reduce)').matches,KEY='downbeat-v2';
+const {W,C,COLS,GAP,RAD,DT,TAU,FEEL,PERKS}=Rules,LOF=y=>Math.max(0,Rules.layerOf(y/C)),$=i=>document.getElementById(i),cv=$('cv'),g=cv.getContext('2d'),calm=matchMedia('(prefers-reduced-motion: reduce)').matches,KEY='downbeat-v2';
 const HUES=['#c6ff3d','#ff3d7f','#35e6ff','#ff8b1f','#ffe83d'],PRE={'Build-up':{...FEEL},Heavy:{v0:120,acc:210,balls:5,size:11,punch:1.8},Swarm:{v0:250,acc:110,balls:28,size:4,punch:.6}};
 const ROWS=[['v0','Launch speed',60,500,10],['acc','Speed-up',0,400,10],['balls','Balls',1,40,1],['size','Ball size',3,16,.5],['punch','Impact',0,2.5,.1]];
 let S,F={...FEEL},best=0,mute=false,saved=null,vw=1,vh=1,k=1,ox=0,dpr=1,cam=0,aim=Math.PI/2+.25,want=aim,aiming=false,keyed=false,fast=false,last=0,acc=0,T=0,stop=0,shake=0,kick=0,flash=0,hot=0,wide=0,col=[198,255,61],ended=false;
@@ -234,8 +241,8 @@ function puff(x,y,c,R,dx,dy,life,k=1){if(puffs.length<280)puffs.push({x,y,c,R,k,
 function cloud(x,y,c,R,n,k=1){
   for(let i=0;i<n;i++){const a=Math.random()*TAU,d=Math.random()*R*.45;puff(x+Math.cos(a)*d,y+Math.sin(a)*d,c,R*(.55+Math.random()*.4),Math.cos(a)*R*.4,Math.sin(a)*R*.4-6,1.15+Math.random()*.6,k)}}
 function burst(x,y,n,c,sp){if(calm)n=Math.ceil(n/4);for(let i=0;i<n&&bits.length<320;i++){const a=Math.random()*TAU,v=sp*(.25+Math.random());bits.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:1,c,w:0})}}
-const at=y=>hue(Math.max(0,Math.floor(y/LH)));
-const cols=p=>hue(Math.max(0,Math.floor(p.r/LR)));
+const at=y=>hue(LOF(y));
+const cols=p=>hue(Math.max(0,Rules.layerOf(p.r)));
 function events(){for(const e of S.ev)switch(e.t){
   case'hit':hits.set(e.p.id,1);if(e.n<999){burst(e.x,e.y,1+e.v,[255,255,255],100+e.v*70);play(24+PENTA[(S.combo/6|0)%5]+12*Math.min(2,S.combo/40|0),.1+e.v*.04,.15);kick=Math.max(kick,e.v*1.1*S.f.punch)}break;
   case'break':{const kind=e.p.kind,glass=kind==='glass',c=kind==='rock'||glass?cols(e.p):WHITE,m=Rules.mid(e.p),k=kind==='rock'?1:glass?.4:kind==='fixed'?.6:.45;
@@ -281,8 +288,8 @@ function draw(){
   g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height);
   g.setTransform(dpr*k,0,0,dpr*k,(ox+jx)*dpr,(jy-cam*k)*dpr);const y0=cam,y1=cam+vh/k,x0=-ox/k,x1=x0+vw/k;
   /* rungs either side slide past and brighten on the beat */
-  g.lineWidth=1.2;for(let y=Math.floor(y0/44)*44;y<y1;y+=44){const n=((y/44)%10+10)%10;g.strokeStyle=css(hue(Math.max(0,Math.floor(y/LH))),n?.13+bt*.08:.4+bt*.3);for(const s of[-1,1]){const e=s<0?-8:W+8,l=n?22+(calm?0:hot*9*(.5+.5*Math.sin(y*.07+T*7))):x1-x0;g.beginPath();g.moveTo(e,y);g.lineTo(e+s*l,y);g.stroke()}}
-  for(let L=Math.max(0,Math.floor(cam/LH));L*LH<y1;L++){const a=L*LH,c=hue(L);g.strokeStyle=css(c,.4+bt*.3);g.lineWidth=1.6;for(const x of[-1,W+1]){g.beginPath();g.moveTo(x,Math.max(a,cam));g.lineTo(x,a+LH);g.stroke()}
+  g.lineWidth=1.2;for(let y=Math.floor(y0/44)*44;y<y1;y+=44){const n=((y/44)%10+10)%10;g.strokeStyle=css(at(y),n?.13+bt*.08:.4+bt*.3);for(const s of[-1,1]){const e=s<0?-8:W+8,l=n?22+(calm?0:hot*9*(.5+.5*Math.sin(y*.07+T*7))):x1-x0;g.beginPath();g.moveTo(e,y);g.lineTo(e+s*l,y);g.stroke()}}
+  for(let L=LOF(cam);Rules.layerRow(L)*C<y1;L++){const a=Rules.layerRow(L)*C,LH=(Rules.layerRow(L+1)-Rules.layerRow(L))*C,c=hue(L);g.strokeStyle=css(c,.4+bt*.3);g.lineWidth=1.6;for(const x of[-1,W+1]){g.beginPath();g.moveTo(x,Math.max(a,cam));g.lineTo(x,a+LH);g.stroke()}
     if(L){g.setLineDash([2,8]);g.strokeStyle=css(c,.8);g.beginPath();g.moveTo(0,a);g.lineTo(W,a);g.stroke();g.setLineDash([])}}
   for(const o of S.orbs)if(o.y<y1){g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(o.x,o.y,10,0,TAU);g.stroke();g.fillStyle='#fff';g.beginPath();g.arc(o.x,o.y,4,0,TAU);g.fill()}
   for(const p of puffs){const t=1-p.l,R=p.R*(.75+1.25*(1-(1-t)**3)),a=Math.min(1,t*14+.35)*p.l**1.25*p.k;g.save();g.globalAlpha=a;g.translate(p.x,p.y);g.rotate(p.a);g.drawImage(wisp(p.c,p.n),-R,-R,R*2,R*2);g.restore()}g.globalCompositeOperation='source-over';g.globalAlpha=1;
@@ -294,7 +301,7 @@ function draw(){
   if(S.phase==='aim'&&!grab?.cancel&&!hint){const p=Rules.trace(S,aim,F),st=6;g.fillStyle='#fff';p.forEach(([x,y,b],i)=>{if(i%st||i<5)return;g.globalAlpha=(aiming||keyed?1:.65)*(b?.45:1);g.beginPath();g.arc(x,y,b?1.5:2,0,TAU);g.fill()});if(p.length){const[x,y]=p.hit||p[p.length-1];g.globalAlpha=.9;g.strokeStyle='#fff';g.lineWidth=1.4;g.beginPath();g.arc(x,y,F.size,0,TAU);g.stroke()}g.globalAlpha=1}
   const m=Rules.muzzle(S),an=S.phase==='fly'?S.ang:aim;g.save();g.translate(m.x,m.y);g.rotate(an-Math.PI/2);g.strokeStyle='#fff';g.fillStyle='#fff';g.lineWidth=2.4;g.beginPath();g.moveTo(-10,-10);g.lineTo(0,-5);g.lineTo(10,-10);g.lineTo(0,17);g.closePath();g.stroke();g.globalAlpha=.25+bt*.75;g.fill();g.restore();
   /* balls: colour climbs from the layer hue to white as they speed up; trail length is speed */
-  g.lineCap='round';for(const b of S.balls){const v=Rules.tier(b.v),f=Math.min(1,b.v/760),h=hue(Math.max(0,Math.floor(b.y/LH))),c=h.map(q=>q+(255-q)*f),t=trails.get(b.id)||[];t.push(b.x,b.y);const n=6+Math.round(f*30);while(t.length>n)t.splice(0,2);trails.set(b.id,t);
+  g.lineCap='round';for(const b of S.balls){const v=Rules.tier(b.v),f=Math.min(1,b.v/760),h=at(b.y),c=h.map(q=>q+(255-q)*f),t=trails.get(b.id)||[];t.push(b.x,b.y);const n=6+Math.round(f*30);while(t.length>n)t.splice(0,2);trails.set(b.id,t);
     if(!calm)for(let i=2;i<t.length;i+=2){const q=i/t.length;g.strokeStyle=css(h,q*.75);g.lineWidth=q*S.f.size*1.9;g.beginPath();g.moveTo(t[i-2],t[i-1]);g.lineTo(t[i],t[i+1]);g.stroke()}
     g.fillStyle=css(c);g.beginPath();g.ellipse(b.x,b.y,S.f.size*(1+f*.25),S.f.size*(1-f*.12),Math.atan2(b.vy,b.vx),0,TAU);g.fill()}
   for(const p of bits){g.strokeStyle=css(p.c,Math.min(1,p.l*1.4));g.lineWidth=2;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.x-p.vx*.03,p.y-p.vy*.03);g.stroke()}
